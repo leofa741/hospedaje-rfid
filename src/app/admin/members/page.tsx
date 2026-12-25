@@ -30,11 +30,11 @@ export default function MembersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [lastScanTime, setLastScanTime] = useState<Date | null>(null);
 
-  const [validFrom, setValidFrom] = useState("");                                // ← NUEVO
-  const [validUntil, setValidUntil] = useState("");                              // ← NUEVO
-  const [accessType, setAccessType] = useState<"paid" | "courtesy" | "promo">("paid"); // ← NUEVO
-  const [accessNote, setAccessNote] = useState("");                              // ← NUEVO
-  const [paymentConfirmed, setPaymentConfirmed] = useState(true);                // ← NUEVO
+  const [validFrom, setValidFrom] = useState("");
+  const [validUntil, setValidUntil] = useState("");
+  const [accessType, setAccessType] = useState<"paid" | "courtesy" | "promo">("paid");
+  const [accessNote, setAccessNote] = useState("");
+  const [paymentConfirmed, setPaymentConfirmed] = useState(true);
 
   // ← NUEVO: el campo de fecha no trae zona horaria; se fija la de Argentina (UTC-3, sin horario de verano)
   const toArgentinaIso = (v: string) => (v ? `${v}:00-03:00` : undefined);
@@ -247,7 +247,33 @@ export default function MembersPage() {
       minimumFractionDigits: 2,
     }).format(amount);
   };
-  const selectedMember = members.find((m) => m._id === memberId);   // ← NUEVO
+  const selectedMember = members.find((m) => m._id === memberId);
+  // ← NUEVO: ayudas para mostrar la estadía (siempre en hora de Argentina)
+  const fmtAr = (d?: string | null) =>
+    d
+      ? new Date(d).toLocaleString('es-AR', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit',
+      })
+      : 'sin límite';
+
+  const accessTypeLabel: Record<string, string> = {
+    paid: 'Pagada',
+    courtesy: 'Cortesía',
+    promo: 'Promoción / agencia',
+  };
+
+  const stayStatus = (m: any): { label: string; cls: string } | null => {
+    if (!m?.rfidTag) return null;
+    if (m.accessEnabled === false) return { label: 'Deshabilitada', cls: 'text-red-400' };
+    const now = Date.now();
+    if (m.validFrom && now < new Date(m.validFrom).getTime()) return { label: 'Próxima', cls: 'text-amber-400' };
+    if (m.validUntil && now > new Date(m.validUntil).getTime()) return { label: 'Vencida', cls: 'text-red-400' };
+    return { label: 'Vigente', cls: 'text-green-400' };
+  };
+
+  const stay = selectedMember ? stayStatus(selectedMember) : null;
 
   return (
     <div className="min-h-screen bg-slate-950 p-4 md:p-8 text-slate-200">
@@ -405,7 +431,17 @@ export default function MembersPage() {
                   {selectedMember.rfidTag && (
                     <div className="text-yellow-400 mt-1">
                       ⚠️ Ya tiene la tarjeta {selectedMember.rfidTag}. Para cambiarla usá "Reemplazar RFID".
+                      {selectedMember.rfidTag && (
+                        <div className="mt-2 text-xs text-gray-400">
+                          <span className={stay?.cls}>{stay?.label}</span>
+                          {' • '}Tipo: {accessTypeLabel[selectedMember.accessType] ?? 'Pagada'}
+                          {' • '}Entrada: {fmtAr(selectedMember.validFrom)}
+                          {' • '}Salida: {fmtAr(selectedMember.validUntil)}
+                          {selectedMember.accessNote ? ` • Motivo: ${selectedMember.accessNote}` : ''}
+                        </div>
+                      )}
                     </div>
+
                   )}
                 </div>
               )}
@@ -442,7 +478,7 @@ export default function MembersPage() {
               </div>
             </div>
 
-                        {/* ← NUEVO: estadía */}
+            {/* ← NUEVO: estadía */}
             <div className="mb-5">
               <label className="block text-sm font-medium text-slate-400 mb-2">Estadía</label>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
