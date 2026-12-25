@@ -1,6 +1,6 @@
 // app/admin/payments/utils/api.ts
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth"
 
 /**
  * Obtener token JWT actual

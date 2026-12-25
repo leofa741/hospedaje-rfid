@@ -5,7 +5,7 @@ import { getToken } from 'next-auth/jwt';
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> } // ✅ 1. Cambiado a Promise
 ) {
   try {
     const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
@@ -17,8 +17,11 @@ export async function POST(
     const body = await req.json();
     const { role } = body;
 
+    // ✅ 2. Hacemos await a params para obtener el 'id' real
+    const { id } = await params;
+
     const res = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/api/auth/users/${params.id}/role`,
+      `${process.env.NEXT_PUBLIC_API_URL}/api/auth/users/${id}/role`, // ✅ 3. Usamos la variable 'id' resuelta
       {
         method: 'POST',
         headers: {

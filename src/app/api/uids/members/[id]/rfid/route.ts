@@ -1,16 +1,13 @@
 // app/api/uids/members/[id]/rfid/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { authOptions } from "@/lib/auth"
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 
 
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     //  Obtener sesión y token JWT
     const session = await getServerSession(authOptions);
@@ -28,8 +25,8 @@ export async function PATCH(
       return NextResponse.json({ error: 'Sin permisos' }, { status: 403 });
     }
 
-    const memberId = params.id;
-    const body = await req.json();
+    const memberId = (await params).id;
+    const body = await request.json();
 
     // ✅ Validar campos requeridos
     if (!body.rfidTag) {

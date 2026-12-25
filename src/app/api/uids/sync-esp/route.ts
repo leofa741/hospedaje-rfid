@@ -1,7 +1,7 @@
 // src/app/api/uids/sync-esp/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';                      // ← NUEVO
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';  // ← NUEVO
+import { authOptions } from "@/lib/auth"
 
 const BACKEND_API_URL = process.env.BACKEND_API_URL;
 const SECRET_BEARER_TOKEN = process.env.SECRET_BEARER_TOKEN;

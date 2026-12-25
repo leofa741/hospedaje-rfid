@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectMongo } from '@/lib/mongodb';
 import { Uid } from '@/models/Uid';
 import { getServerSession } from 'next-auth';                      // ← NUEVO
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';  // ← NUEVO
+import { authOptions } from "@/lib/auth"
 
 
 // ← NUEVO: exige sesión iniciada y rol admin
