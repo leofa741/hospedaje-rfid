@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
 import { authFetch } from "@/app/admin/payments/utils/api";
+import EditStayModal from "./components/EditStayModal";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -35,8 +36,9 @@ export default function MembersPage() {
   const [accessType, setAccessType] = useState<"paid" | "courtesy" | "promo">("paid");
   const [accessNote, setAccessNote] = useState("");
   const [paymentConfirmed, setPaymentConfirmed] = useState(true);
+  const [editStayOpen, setEditStayOpen] = useState(false);
 
-  // ← NUEVO: el campo de fecha no trae zona horaria; se fija la de Argentina (UTC-3, sin horario de verano)
+
   const toArgentinaIso = (v: string) => (v ? `${v}:00-03:00` : undefined);
 
   // Cargar lista de socios
@@ -440,6 +442,19 @@ export default function MembersPage() {
                           {selectedMember.accessNote ? ` • Motivo: ${selectedMember.accessNote}` : ''}
                         </div>
                       )}
+
+                      {selectedMember.rfidTag && (
+                        <button
+                          type="button"
+                          onClick={() => setEditStayOpen(true)}
+                          className="mt-2 text-xs text-blue-400 hover:text-blue-300 underline"
+                        >
+                          Editar estadía
+                        </button>
+                      )}
+
+
+
                     </div>
 
                   )}
@@ -699,6 +714,15 @@ export default function MembersPage() {
           </div>
         </div>
       )}
+
+      {editStayOpen && selectedMember && (
+        <EditStayModal
+          member={selectedMember}
+          onClose={() => setEditStayOpen(false)}
+          onSuccess={fetchMembers}
+        />
+      )}
+
     </div>
   );
 }
