@@ -48,8 +48,8 @@ export default function AuthButton() {
 
       {showMenu && (
         <>
-          <div 
-            className="fixed inset-0 z-40" 
+          <div
+            className="fixed inset-0 z-40"
             onClick={() => setShowMenu(false)}
           />
           <div className="absolute right-0 mt-2 w-48 bg-gray-900/95 backdrop-blur-sm rounded-xl border border-gold-500/20 shadow-2xl z-50">
@@ -57,17 +57,16 @@ export default function AuthButton() {
               <div className="text-sm font-semibold text-white">{session.user?.name}</div>
               <div className="text-xs text-gray-400">{session.user?.email}</div>
               <div className="mt-2 px-2 py-1 bg-gray-800/50 rounded-lg text-center">
-                <span className={`text-xs font-semibold px-2 py-0.5 rounded ${
-                  session.user?.role === 'admin' ? 'bg-blue-500/20 text-blue-400' :
-                  session.user?.role === 'super_admin' ? 'bg-purple-500/20 text-purple-400' :
-                  'bg-green-500/20 text-green-400'
-                }`}>
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded ${session.user?.role === 'admin' ? 'bg-blue-500/20 text-blue-400' :
+                    session.user?.role === 'super_admin' ? 'bg-purple-500/20 text-purple-400' :
+                      'bg-green-500/20 text-green-400'
+                  }`}>
                   {session.user?.role === 'admin' ? 'Administrador' :
-                   session.user?.role === 'super_admin' ? 'Super Admin' : 'Usuario'}
+                    session.user?.role === 'super_admin' ? 'Super Admin' : 'Usuario'}
                 </span>
               </div>
             </div>
-            
+
             <div className="py-1">
               <button
                 onClick={() => {
@@ -81,7 +80,7 @@ export default function AuthButton() {
                 </svg>
                 Mi Perfil
               </button>
-              
+
               <button
                 onClick={() => {
                   signOut({ callbackUrl: '/' });
