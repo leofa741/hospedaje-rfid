@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import MqttUIDList from '@/components/mqttuidlist/MqttUIDList';
-import EspUidList from '@/components/espuidlis/EspUidList';
+
 import CombinedUidList from '@/components/conbined/ConbinedLid';
 import Link from 'next/link';
 import Swal from 'sweetalert2';
@@ -40,6 +39,7 @@ export default function UidAdminPage() {
     setLoading(true);
     try {
       const res = await fetch(`/api/uids?door=${door}`);
+      if (!res.ok) throw new Error('No se pudo cargar la lista');
       const data = await res.json();
       setUids(data);
       showInfoToast('Lista actualizada exitosamente');
@@ -69,11 +69,12 @@ export default function UidAdminPage() {
       });
 
       if (result.isConfirmed) {
-        await fetch(`/api/uids`, {
+        const resp = await fetch(`/api/uids`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ uid, accessGranted: !current }),
         });
+        if (!resp.ok) throw new Error('No se pudo actualizar');
         fetchUIDs();
         showSuccessAlert(`Acceso ${action}do exitosamente`);
       }
@@ -93,6 +94,7 @@ export default function UidAdminPage() {
       });
 
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || data.message || 'Error');   // ← NUEVO
       showSuccessAlert(`${label} exitoso: ${data.message || ''}`);
     } catch (err) {
       console.error('Error al enviar comando:', err);
@@ -103,8 +105,8 @@ export default function UidAdminPage() {
   };
 
   const enviarComandoActualizarListaEsp = async (command: string, label: string) => {
-    try {      
-      setLoading(true);  
+    try {
+      setLoading(true);
       const res = await fetch('/api/uids/sync-esp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -112,6 +114,7 @@ export default function UidAdminPage() {
       });
 
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || data.message || 'Error');   // ← NUEVO
       showSuccessAlert(`${label} exitoso: ${data.message || ''}`);
     } catch (err) {
       console.error('Error al enviar comando:', err);
@@ -145,6 +148,7 @@ export default function UidAdminPage() {
         });
 
         const data = await res.json();
+        if (!res.ok) throw new Error(data.error || data.message || 'Error');   // ← NUEVO
         showSuccessAlert(`Puerta abierta exitosamente: ${data.message || ''}`);
       } catch (err) {
         console.error('Error al abrir puerta:', err);
@@ -197,7 +201,7 @@ export default function UidAdminPage() {
           .filter(Boolean);
       }
       setEspUids(arr);
-      
+
       if (arr.length > 0) {
         showSuccessAlert(`Lista del ESP cargada: ${arr.length} UIDs`);
       } else {
@@ -294,8 +298,8 @@ export default function UidAdminPage() {
           </div>
         </div>
 
-        <Link 
-          href="/admin/members" 
+        <Link
+          href="/admin/members"
           className="inline-flex items-center text-slate-400 hover:text-slate-200 transition-colors text-sm"
         >
           <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -304,7 +308,7 @@ export default function UidAdminPage() {
           Volver a Gestión de Socios
         </Link>
       </div>
-      
+
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Control de Puerta */}
         <div className="bg-slate-900 border border-slate-800 rounded-lg p-6">
@@ -463,8 +467,8 @@ export default function UidAdminPage() {
             <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-2">
               {Array.isArray(uids) && uids.length > 0 ? (
                 uids.map((entry) => (
-                  <div 
-                    key={entry.uid} 
+                  <div
+                    key={entry.uid}
                     className="bg-slate-950 border border-slate-800 rounded-lg p-4 hover:border-slate-700 transition-colors"
                   >
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -473,26 +477,25 @@ export default function UidAdminPage() {
                           <span className="font-mono text-base font-semibold text-slate-100">
                             {entry.uid}
                           </span>
-                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${
-                            entry.accessGranted 
-                              ? 'bg-green-900/30 text-green-400 border-green-800' 
-                              : 'bg-red-900/30 text-red-400 border-red-800'
-                          }`}>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${entry.accessGranted
+                            ? 'bg-green-900/30 text-green-400 border-green-800'
+                            : 'bg-red-900/30 text-red-400 border-red-800'
+                            }`}>
                             {entry.accessGranted ? 'Habilitado' : 'Deshabilitado'}
                           </span>
                         </div>
-                        
+
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
                           <div>
                             <span className="text-slate-500 block text-xs uppercase tracking-wider mb-1">Socio</span>
                             <span className={`text-slate-200 ${!entry.memberId ? 'text-slate-500 italic' : ''}`}>
-                              {entry.memberId 
+                              {entry.memberId
                                 ? `${entry.memberId.nombre} ${entry.memberId.apellido}`
                                 : 'Sin asignar'
                               }
                             </span>
                           </div>
-                          
+
                           <div>
                             <span className="text-slate-500 block text-xs uppercase tracking-wider mb-1">Puertas</span>
                             <div className="flex flex-wrap gap-1.5">
@@ -503,7 +506,7 @@ export default function UidAdminPage() {
                               ))}
                             </div>
                           </div>
-                          
+
                           <div>
                             <span className="text-slate-500 block text-xs uppercase tracking-wider mb-1">Último acceso</span>
                             <span className="text-slate-300 block">
@@ -515,20 +518,19 @@ export default function UidAdminPage() {
                           </div>
                         </div>
                       </div>
-                      
+
+
                       <div className="flex items-center gap-4 flex-shrink-0">
                         <button
                           type="button"
                           onClick={() => toggleAccess(entry.uid, entry.accessGranted)}
-                          className={`${
-                            entry.accessGranted ? 'bg-green-600' : 'bg-slate-700'
-                          } relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-950 focus:ring-blue-500`}
+                          className={`${entry.accessGranted ? 'bg-green-600' : 'bg-slate-700'
+                            } relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-950 focus:ring-blue-500`}
                         >
                           <span className="sr-only">Toggle access</span>
                           <span
-                            className={`${
-                              entry.accessGranted ? 'translate-x-5' : 'translate-x-0'
-                            } pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out`}
+                            className={`${entry.accessGranted ? 'translate-x-5' : 'translate-x-0'
+                              } pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out`}
                           />
                         </button>
                       </div>

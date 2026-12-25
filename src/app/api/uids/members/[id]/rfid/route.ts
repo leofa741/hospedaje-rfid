@@ -51,14 +51,20 @@ export async function PATCH(
         body: JSON.stringify({
           rfidTag: body.rfidTag,
           allowedDoors: body.allowedDoors || [], // Array vacío por defecto
+          validFrom: body.validFrom,             // ← NUEVO (cinco campos)
+          validUntil: body.validUntil,
+          accessType: body.accessType,
+          accessNote: body.accessNote,
+          paymentConfirmed: body.paymentConfirmed,
         }),
       }
     );
 
     if (!res.ok) {
       const errorData = await res.json();
+      const m = errorData.message;                                          // ← NUEVO
       return NextResponse.json(
-        { error: errorData.message || 'Error al asignar RFID' },
+        { error: Array.isArray(m) ? m.join(', ') : (m || 'Error al asignar RFID') },  // ← cambió
         { status: res.status }
       );
     }

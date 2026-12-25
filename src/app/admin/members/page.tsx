@@ -30,6 +30,15 @@ export default function MembersPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [lastScanTime, setLastScanTime] = useState<Date | null>(null);
 
+  const [validFrom, setValidFrom] = useState("");                                // ← NUEVO
+  const [validUntil, setValidUntil] = useState("");                              // ← NUEVO
+  const [accessType, setAccessType] = useState<"paid" | "courtesy" | "promo">("paid"); // ← NUEVO
+  const [accessNote, setAccessNote] = useState("");                              // ← NUEVO
+  const [paymentConfirmed, setPaymentConfirmed] = useState(true);                // ← NUEVO
+
+  // ← NUEVO: el campo de fecha no trae zona horaria; se fija la de Argentina (UTC-3, sin horario de verano)
+  const toArgentinaIso = (v: string) => (v ? `${v}:00-03:00` : undefined);
+
   // Cargar lista de socios
   const fetchMembers = async () => {
     try {
@@ -87,10 +96,18 @@ export default function MembersPage() {
     }
   };
 
-  // Asignar RFID
   const assignRfid = async () => {
     if (!memberId || !rfidTag) {
       showErrorAlert("Seleccione un socio y espere el escaneo del RFID");
+      return;
+    }
+    // ← NUEVO: validaciones antes de enviar
+    if (validFrom && validUntil && validUntil <= validFrom) {
+      showErrorAlert("La salida debe ser posterior a la entrada");
+      return;
+    }
+    if (accessType !== "paid" && !accessNote.trim()) {
+      showErrorAlert("Indique el motivo de la cortesía o promoción");
       return;
     }
     setIsLoading(true);
@@ -100,7 +117,12 @@ export default function MembersPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           rfidTag,
-          allowedDoors: selectedDoors || []
+          allowedDoors: selectedDoors || [],
+          validFrom: toArgentinaIso(validFrom),                                  // ← NUEVO
+          validUntil: toArgentinaIso(validUntil),                                // ← NUEVO
+          accessType,                                                            // ← NUEVO
+          accessNote: accessNote.trim() || undefined,                            // ← NUEVO
+          paymentConfirmed: accessType === "paid" ? paymentConfirmed : undefined, // ← NUEVO
         }),
       });
       if (!res.ok) {
@@ -111,8 +133,13 @@ export default function MembersPage() {
       showSuccessAlert(`RFID asignado exitosamente: ${rfidTag}`);
       setRfidTag("");
       setSelectedDoors([]);
+      setValidFrom("");                 // ← NUEVO (cinco reinicios)
+      setValidUntil("");
+      setAccessType("paid");
+      setAccessNote("");
+      setPaymentConfirmed(true);
       setResponse(data);
-      fetchMembers();
+      fetchMembers(); // Recargar lista
     } catch (error: any) {
       console.error('Error al asignar RFID:', error);
       showErrorAlert(error.message || 'Error al asignar el RFID');
@@ -120,6 +147,7 @@ export default function MembersPage() {
       setIsLoading(false);
     }
   };
+
 
   // Reemplazar RFID
   const replaceRfid = async () => {
@@ -344,7 +372,7 @@ export default function MembersPage() {
               <h2 className="text-xl font-semibold text-slate-100">Asignar RFID</h2>
             </div>
 
-                        {/* ← NUEVO: socio al que se asigna la tarjeta */}
+            {/* ← NUEVO: socio al que se asigna la tarjeta */}
             <div className="mb-6">
               <label className="block text-sm font-semibold text-gold-400 mb-2">
                 Socio al que se asigna la tarjeta
@@ -412,6 +440,70 @@ export default function MembersPage() {
                   </label>
                 ))}
               </div>
+            </div>
+
+                        {/* ← NUEVO: estadía */}
+            <div className="mb-5">
+              <label className="block text-sm font-medium text-slate-400 mb-2">Estadía</label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-slate-500 mb-1">Entrada</label>
+                  <input
+                    type="datetime-local"
+                    value={validFrom}
+                    onChange={(e) => setValidFrom(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-md text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-500 mb-1">Salida</label>
+                  <input
+                    type="datetime-local"
+                    value={validUntil}
+                    onChange={(e) => setValidUntil(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-md text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+                  />
+                </div>
+              </div>
+              {!validUntil && (
+                <p className="text-xs text-amber-500 mt-2">Sin fecha de salida, la tarjeta no vence.llenar campos de fecha y hora</p>
+              )}
+
+              <div className="mt-3">
+                <label className="block text-xs text-slate-500 mb-1">Tipo de habilitación</label>
+                <select
+                  value={accessType}
+                  onChange={(e) => setAccessType(e.target.value as "paid" | "courtesy" | "promo")}
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-md text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+                >
+                  <option value="paid">Pagada</option>
+                  <option value="courtesy">Cortesía del dueño</option>
+                  <option value="promo">Promoción / agencia</option>
+                </select>
+              </div>
+
+              {accessType === "paid" ? (
+                <label className="flex items-center gap-2 mt-3 text-sm text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={paymentConfirmed}
+                    onChange={(e) => setPaymentConfirmed(e.target.checked)}
+                  />
+                  Pago recibido (si no, la tarjeta queda deshabilitada hasta activarla)
+                </label>
+              ) : (
+                <div className="mt-3">
+                  <label className="block text-xs text-slate-500 mb-1">Motivo (obligatorio)</label>
+                  <input
+                    type="text"
+                    value={accessNote}
+                    onChange={(e) => setAccessNote(e.target.value)}
+                    placeholder='Ej: "Obsequio del dueño" o "Agencia X, código 123"'
+                    maxLength={200}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-md text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent"
+                  />
+                </div>
+              )}
             </div>
 
             <button
@@ -513,8 +605,8 @@ export default function MembersPage() {
                 </div>
                 <div className="text-left md:text-right">
                   <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${response.paymentStatus === 'active' ? 'bg-green-900/30 text-green-400 border-green-800' :
-                      response.paymentStatus === 'overdue' ? 'bg-red-900/30 text-red-400 border-red-800' :
-                        'bg-yellow-900/30 text-yellow-400 border-yellow-800'
+                    response.paymentStatus === 'overdue' ? 'bg-red-900/30 text-red-400 border-red-800' :
+                      'bg-yellow-900/30 text-yellow-400 border-yellow-800'
                     }`}>
                     {response.paymentStatus === 'active' ? 'Activo' : response.paymentStatus === 'overdue' ? 'Vencido' : 'Pendiente'}
                   </span>

@@ -14,6 +14,7 @@ interface UidEntry {
   memberId?: { nombre: string; apellido: string } | null;
 }
 
+
 export default function CombinedUidList({ door = 'puerta_101' }) {
   const [dbUids, setDbUids] = useState<UidEntry[]>([]);
   const [espUids, setEspUids] = useState<string[]>([]);
@@ -42,7 +43,7 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
     setLoadingEsp(true);
     try {
       const res = await fetch(`/api/uids/esp-response?door=${door}`);
-     
+
       let data: any;
       try {
         data = await res.json();
@@ -74,7 +75,7 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
     setSyncing(true);
     setSyncStatus(null);
     setSyncMessage('');
-    
+
     try {
       const res = await fetch('/api/uids/sync-esp', {
         method: 'POST',
@@ -86,7 +87,7 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
         const error = await res.json();
         console.error('Error sincronizando ESP:', error);
         setSyncStatus('error');
-        setSyncMessage(`❌ Error: ${error.message || 'No se pudo sincronizar'}`);
+        setSyncMessage(`❌ Error: ${error.error || error.message || 'No se pudo sincronizar'}`);
         return;
       }
 
@@ -94,18 +95,18 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
       console.log('✅ Sincronización iniciada:', data.message);
 
       setSyncMessage('🔄 Esperando respuesta del ESP...');
-      
+
       // Esperar 4 segundos para que el ESP actualice su lista
       await new Promise(resolve => setTimeout(resolve, 4000));
-      
+
       // Refrescar lista del ESP para ver los cambios
       await fetchEspUids();
-      
+
       // Actualizar timestamp de última sincronización
       setLastSyncTime(new Date().toLocaleString());
       setSyncStatus('success');
       setSyncMessage('✅ ESP sincronizado correctamente con la base de datos');
-      
+
     } catch (err) {
       console.error('Error sincronizando ESP:', err);
       setSyncStatus('error');
@@ -127,17 +128,18 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
 
   const toggleAccess = async (uid: string, current: boolean) => {
     try {
-      await fetch(`/api/uids`, {
+      const resp = await fetch(`/api/uids`, {         
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ uid, accessGranted: !current }),
       });
+      if (!resp.ok) throw new Error('No se pudo actualizar');   
       fetchDbUids();
-      
+
       // Mostrar mensaje de que necesita sincronizar
       setSyncStatus('success');
       setSyncMessage(`✅ UID ${uid} actualizado en la base de datos. Usa "Sincronizar ESP con BD" para actualizar el dispositivo.`);
-      
+
       setTimeout(() => {
         setSyncStatus(null);
         setSyncMessage('');
@@ -173,16 +175,15 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
       <span className="text-sm text-gray-500 mb-2 block">
         UIDs obtenidos de la base de datos y del ESP combinados en una sola lista.
       </span>
-       <MqttUIDList />
+      <MqttUIDList />
 
       {/* ✅ Mensaje de estado de sincronización (sin Alert) */}
       {syncMessage && (
-        <div 
-          className={`mb-4 p-3 rounded-md text-sm ${
-            syncStatus === 'success' 
-              ? 'bg-green-100 text-green-800 border border-green-300' 
+        <div
+          className={`mb-4 p-3 rounded-md text-sm ${syncStatus === 'success'
+              ? 'bg-green-100 text-green-800 border border-green-300'
               : 'bg-red-100 text-red-800 border border-red-300'
-          }`}
+            }`}
           role="alert"
         >
           {syncMessage}
@@ -204,8 +205,8 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
           {loadingEsp ? '🔄 Cargando ESP...' : 'Leer lista ESP'}
         </Button>
         {/* ✅ NUEVO BOTÓN DE SINCRONIZACIÓN */}
-        <Button 
-          onClick={syncEspWithDb} 
+        <Button
+          onClick={syncEspWithDb}
           disabled={syncing}
           className="flex-1 bg-green-600 hover:bg-green-700"
         >
@@ -218,15 +219,14 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
           combined.map((entry) => {
             const synced = isSynced(entry.uid);
             const outOfSync = isOutOfSync(entry.uid);
-            
+
             return (
-              <Card 
-                key={entry.uid} 
-                className={`border p-4 transition-all ${
-                  outOfSync ? 'border-red-500 bg-red-50' : 
-                  synced ? 'border-green-500 bg-green-50' : 
-                  'border-gray-200'
-                }`}
+              <Card
+                key={entry.uid}
+                className={`border p-4 transition-all ${outOfSync ? 'border-red-500 bg-red-50' :
+                    synced ? 'border-green-500 bg-green-50' :
+                      'border-gray-200'
+                  }`}
               >
                 <CardContent className="flex flex-col sm:flex-row justify-between items-center gap-4">
                   <div className="flex-1 min-w-0">
@@ -266,10 +266,9 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
                         }
                         disabled={syncing}
                       />
-                      <span 
-                        className={`font-medium ${
-                          entry.accessGranted ? 'text-green-600' : 'text-red-600'
-                        }`}
+                      <span
+                        className={`font-medium ${entry.accessGranted ? 'text-green-600' : 'text-red-600'
+                          }`}
                       >
                         {entry.accessGranted ? '✅ Habilitado' : '❌ Deshabilitado'}
                       </span>
