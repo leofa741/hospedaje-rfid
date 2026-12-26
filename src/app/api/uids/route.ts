@@ -3,8 +3,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { connectMongo } from '@/lib/mongodb';
 import { Uid } from '@/models/Uid';
-import { getServerSession } from 'next-auth';                      // ← NUEVO
+import { getServerSession } from 'next-auth';                      
 import { authOptions } from "@/lib/auth"
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;   
+
+
 
 
 // ← NUEVO: exige sesión iniciada y rol admin
@@ -48,10 +52,10 @@ export async function GET(req: Request) {
 
 
 export async function PUT(req: Request) {
-  const denied = await requireAdmin();     
-  if (denied) return denied;               
-  await connectMongo();
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
+  const session = await getServerSession(authOptions);
   const body = await req.json();
   const { uid, accessGranted } = body;
 
@@ -59,17 +63,28 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: 'Datos inválidos' }, { status: 400 });
   }
 
-  const updated = await Uid.findOneAndUpdate(
-    { uid },
-    { accessGranted },
-    { new: true }
-  );
-
-  if (!updated) {
-    return NextResponse.json({ error: 'UID no encontrado' }, { status: 404 });
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/uid/cards/${encodeURIComponent(uid)}/access`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${session?.accessToken}`,
+      },
+      body: JSON.stringify({ enabled: accessGranted }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const m = data.message;
+      return NextResponse.json(
+        { error: Array.isArray(m) ? m.join(', ') : (m || 'No se pudo actualizar el acceso') },
+        { status: res.status }
+      );
+    }
+    return NextResponse.json({ message: 'Actualizado correctamente', ...data });
+  } catch (error) {
+    console.error('Error en PUT /api/uids:', error);
+    return NextResponse.json({ error: 'No se pudo contactar al backend' }, { status: 503 });
   }
-
-  return NextResponse.json({ message: 'Actualizado correctamente', uid: updated });
 }
 
 
