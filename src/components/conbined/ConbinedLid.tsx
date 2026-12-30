@@ -25,6 +25,7 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
   const [syncStatus, setSyncStatus] = useState<'success' | 'error' | null>(null);
   const [syncMessage, setSyncMessage] = useState<string>('');
 
+
   const fetchDbUids = async () => {
     setLoadingDb(true);
     try {
@@ -42,7 +43,8 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
   const fetchEspUids = async () => {
     setLoadingEsp(true);
     try {
-      const res = await fetch(`/api/uids/esp-response?door=${door}`);
+
+      const res = await fetch(`/api/uids/esp-list?door=${door}`);     // antes: /api/uids/esp-response?door=...
 
       let data: any;
       try {
@@ -70,7 +72,7 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
     }
   };
 
-  // 🔹 NUEVA FUNCIÓN: Sincronizar ESP con BD
+
   const syncEspWithDb = async () => {
     setSyncing(true);
     setSyncStatus(null);
@@ -128,12 +130,12 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
 
   const toggleAccess = async (uid: string, current: boolean) => {
     try {
-      const resp = await fetch(`/api/uids`, {         
+      const resp = await fetch(`/api/uids`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ uid, accessGranted: !current }),
       });
-      if (!resp.ok) throw new Error('No se pudo actualizar');   
+      if (!resp.ok) throw new Error('No se pudo actualizar');
       fetchDbUids();
 
       // Mostrar mensaje de que necesita sincronizar
@@ -175,14 +177,14 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
       <span className="text-sm text-gray-500 mb-2 block">
         UIDs obtenidos de la base de datos y del ESP combinados en una sola lista.
       </span>
-      <MqttUIDList />
+      <MqttUIDList door={door} />
 
       {/* ✅ Mensaje de estado de sincronización (sin Alert) */}
       {syncMessage && (
         <div
           className={`mb-4 p-3 rounded-md text-sm ${syncStatus === 'success'
-              ? 'bg-green-100 text-green-800 border border-green-300'
-              : 'bg-red-100 text-red-800 border border-red-300'
+            ? 'bg-green-100 text-green-800 border border-green-300'
+            : 'bg-red-100 text-red-800 border border-red-300'
             }`}
           role="alert"
         >
@@ -224,8 +226,8 @@ export default function CombinedUidList({ door = 'puerta_101' }) {
               <Card
                 key={entry.uid}
                 className={`border p-4 transition-all ${outOfSync ? 'border-red-500 bg-red-50' :
-                    synced ? 'border-green-500 bg-green-50' :
-                      'border-gray-200'
+                  synced ? 'border-green-500 bg-green-50' :
+                    'border-gray-200'
                   }`}
               >
                 <CardContent className="flex flex-col sm:flex-row justify-between items-center gap-4">

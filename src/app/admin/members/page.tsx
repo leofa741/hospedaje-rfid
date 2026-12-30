@@ -37,6 +37,7 @@ export default function MembersPage() {
   const [accessNote, setAccessNote] = useState("");
   const [paymentConfirmed, setPaymentConfirmed] = useState(true);
   const [editStayOpen, setEditStayOpen] = useState(false);
+  const [doors, setDoors] = useState<{ id: string; name: string; group: string }[]>([]);   // ← NUEVO
 
 
   const toArgentinaIso = (v: string) => (v ? `${v}:00-03:00` : undefined);
@@ -55,6 +56,22 @@ export default function MembersPage() {
 
   useEffect(() => {
     fetchMembers();
+  }, []);
+
+
+  // ← NUEVO: las puertas las define el backend
+  const fetchDoors = async () => {
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/uid/doors`);
+      if (!res.ok) throw new Error();
+      setDoors(await res.json());
+    } catch {
+      showErrorAlert("No se pudo cargar la lista de puertas");
+    }
+  };
+
+  useEffect(() => {
+    fetchDoors();
   }, []);
 
   // Crear nuevo socio
@@ -101,6 +118,11 @@ export default function MembersPage() {
   const assignRfid = async () => {
     if (!memberId || !rfidTag) {
       showErrorAlert("Seleccione un socio y espere el escaneo del RFID");
+      return;
+    }
+
+    if (selectedDoors.length === 0) {                       // ← NUEVO
+      showErrorAlert("Seleccione al menos una puerta");
       return;
     }
     // ← NUEVO: validaciones antes de enviar
@@ -476,19 +498,27 @@ export default function MembersPage() {
             </div>
 
             <div className="mb-5">
-              <label className="block text-sm font-medium text-slate-400 mb-2">Puertas Habilitadas</label>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                {["puerta_101", "puerta_102", "puerta_103"].map((door) => (
-                  <label
-                    key={door}
-                    onClick={() => setSelectedDoors((prev) => prev.includes(door) ? prev.filter((d) => d !== door) : [...prev, door])}
-                    className={`flex items-center gap-3 p-3 rounded-md border cursor-pointer transition-colors ${selectedDoors.includes(door) ? "bg-amber-900/20 border-amber-700/50" : "bg-slate-950 border-slate-800 hover:border-slate-700"}`}
-                  >
-                    <div className={`w-4 h-4 rounded border flex items-center justify-center ${selectedDoors.includes(door) ? "border-amber-500 bg-amber-500" : "border-slate-600"}`}>
-                      {selectedDoors.includes(door) && <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>}
+              
+              <div className="mb-5">
+                <label className="block text-sm font-medium text-slate-400 mb-2">Puertas Habilitadas</label>
+                {Array.from(new Set(doors.map((d) => d.group))).map((group) => (
+                  <div key={group} className="mb-3">
+                    <div className="text-xs uppercase tracking-wider text-slate-500 mb-1.5">{group}</div>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                      {doors.filter((d) => d.group === group).map((door) => (
+                        <label
+                          key={door.id}
+                          onClick={() => setSelectedDoors((prev) => prev.includes(door.id) ? prev.filter((d) => d !== door.id) : [...prev, door.id])}
+                          className={`flex items-center gap-3 p-3 rounded-md border cursor-pointer transition-colors ${selectedDoors.includes(door.id) ? "bg-amber-900/20 border-amber-700/50" : "bg-slate-950 border-slate-800 hover:border-slate-700"}`}
+                        >
+                          <div className={`w-4 h-4 rounded border flex items-center justify-center ${selectedDoors.includes(door.id) ? "border-amber-500 bg-amber-500" : "border-slate-600"}`}>
+                            {selectedDoors.includes(door.id) && <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>}
+                          </div>
+                          <span className="text-sm text-slate-300">{door.name}</span>
+                        </label>
+                      ))}
                     </div>
-                    <span className="text-sm text-slate-300">{door.replace("puerta_", "Puerta ")}</span>
-                  </label>
+                  </div>
                 ))}
               </div>
             </div>

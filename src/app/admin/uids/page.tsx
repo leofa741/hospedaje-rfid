@@ -6,6 +6,10 @@ import CombinedUidList from '@/components/conbined/ConbinedLid';
 import Link from 'next/link';
 import Swal from 'sweetalert2';
 
+import { authFetch } from '@/app/admin/payments/utils/api';
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
+
 interface Member {
   nombre: string;
   apellido: string;
@@ -26,6 +30,8 @@ export default function UidAdminPage() {
   const [loading, setLoading] = useState(false);
   const [loadingEsp, setLoadingEsp] = useState(false);
   const [systemStatus, setSystemStatus] = useState('online');
+  const [doors, setDoors] = useState<{ id: string; name: string; group: string }[]>([]);
+
 
   useEffect(() => {
     fetchUIDs();
@@ -34,6 +40,25 @@ export default function UidAdminPage() {
     }, 5000);
     return () => clearInterval(statusInterval);
   }, [door]);
+
+
+
+  useEffect(() => {
+    const loadDoors = async () => {
+      try {
+        const res = await authFetch(`${API_BASE_URL}/api/uid/doors`);
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        setDoors(data);
+        if (data.length > 0 && !data.some((d: any) => d.id === door)) setDoor(data[0].id);
+      } catch {
+        showErrorAlert('No se pudo cargar la lista de puertas');
+      }
+    };
+    loadDoors();
+  }, []);
+
+  const doorName = (id: string) => doors.find((d) => d.id === id)?.name ?? id;   // ← NUEVO
 
   const fetchUIDs = async () => {
     setLoading(true);
@@ -50,6 +75,7 @@ export default function UidAdminPage() {
       setLoading(false);
     }
   };
+
 
   const toggleAccess = async (uid: string, current: boolean) => {
     try {
@@ -84,6 +110,7 @@ export default function UidAdminPage() {
     }
   };
 
+
   const enviarComando = async (command: string, label: string) => {
     try {
       setLoading(true);
@@ -103,6 +130,7 @@ export default function UidAdminPage() {
       setLoading(false);
     }
   };
+
 
   const enviarComandoActualizarListaEsp = async (command: string, label: string) => {
     try {
@@ -159,6 +187,7 @@ export default function UidAdminPage() {
     }
   };
 
+
   const pedirListaESP = async () => {
     await Swal.fire({
       title: 'Solicitar Lista al ESP',
@@ -179,11 +208,13 @@ export default function UidAdminPage() {
     }
   };
 
+
   const verListaESP = async () => {
     setLoadingEsp(true);
     setEspUids(null);
     try {
-      const res = await fetch(`/api/uids/esp-response?door=${door}`);
+      // const res = await fetch(`/api/uids/esp-response?door=${door}`);
+      const res = await fetch(`/api/uids/esp-list?door=${door}`);     // antes: /api/uids/esp-response?door=...
       let data: any;
       try {
         data = await res.json();
@@ -191,6 +222,8 @@ export default function UidAdminPage() {
         const text = await res.text();
         data = { response: text };
       }
+
+      if (!res.ok) throw new Error(data?.error || 'La placa no respondió');
 
       let arr: string[] = [];
       if (Array.isArray(data?.response)) arr = data.response.map(String);
@@ -216,7 +249,8 @@ export default function UidAdminPage() {
     }
   };
 
-  // SweetAlert2 Functions (Estilo limpio y profesional)
+
+
   const showSuccessAlert = (message: string) => {
     Swal.fire({
       icon: 'success',
@@ -268,6 +302,7 @@ export default function UidAdminPage() {
     });
   };
 
+
   return (
     <div className="min-h-screen bg-slate-950 p-4 md:p-8 text-slate-200">
       {/* Header */}
@@ -275,7 +310,7 @@ export default function UidAdminPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
           <div>
             <h1 className="text-3xl font-bold text-slate-100">
-              ELITE FITNESS CLUB
+              HOSPEDAJE
             </h1>
             <p className="text-slate-400 mt-1">
               Panel de Administración de Acceso
@@ -320,13 +355,19 @@ export default function UidAdminPage() {
               <label className="block text-sm font-medium text-slate-400 mb-1.5">
                 Seleccionar Puerta
               </label>
-              <input
-                type="text"
+              <select
                 value={door}
                 onChange={(e) => setDoor(e.target.value)}
-                placeholder="puerta_101"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-md text-slate-100 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-              />
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-md text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+              >
+                {Array.from(new Set(doors.map((d) => d.group))).map((group) => (
+                  <optgroup key={group} label={group}>
+                    {doors.filter((d) => d.group === group).map((d) => (
+                      <option key={d.id} value={d.id}>{d.name}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
             </div>
             <button
               onClick={fetchUIDs}
@@ -553,7 +594,7 @@ export default function UidAdminPage() {
 
       {/* Componentes adicionales */}
       <div className="max-w-7xl mx-auto mt-8">
-        <CombinedUidList />
+        <CombinedUidList door={door} />      {/* antes: <CombinedUidList /> */}
       </div>
     </div>
   );
