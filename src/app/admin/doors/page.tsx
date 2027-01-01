@@ -26,6 +26,7 @@ export default function DoorsPage() {
   const [bFrom, setBFrom] = useState("");
   const [bTo, setBTo] = useState("");
   const [bGroup, setBGroup] = useState("Habitaciones");
+  const [statuses, setStatuses] = useState<Record<string, { online: boolean; at: number }>>({});   // ← NUEVO
 
   const showError = (text: string) =>
     Swal.fire({
@@ -52,6 +53,35 @@ export default function DoorsPage() {
   useEffect(() => {
     load();
   }, []);
+
+    // ← NUEVO: estado de las placas, se renueva cada 10 segundos
+  const loadStatuses = async () => {
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/uid/doors/status`);
+      if (res.ok) setStatuses(await res.json());
+    } catch {
+      /* se reintenta en el próximo ciclo */
+    }
+  };
+
+  useEffect(() => {
+    loadStatuses();
+    const t = setInterval(loadStatuses, 10000);
+    return () => clearInterval(t);
+  }, []);
+
+  const statusBadge = (id: string) => {
+    const st = statuses[id];
+    if (!st) {
+      return <span className="text-xs px-2 py-0.5 rounded-full border border-slate-700 text-slate-500">Sin datos</span>;
+    }
+    const since = new Date(st.at).toLocaleString("es-AR");
+    return st.online ? (
+      <span title={`Desde ${since}`} className="text-xs px-2 py-0.5 rounded-full border border-green-800 bg-green-900/30 text-green-400">● Conectada</span>
+    ) : (
+      <span title={`Desde ${since}`} className="text-xs px-2 py-0.5 rounded-full border border-red-800 bg-red-900/30 text-red-400">● Sin conexión</span>
+    );
+  };
 
   const createDoor = async () => {
     if (!id.trim() || !name.trim()) {
@@ -220,17 +250,20 @@ export default function DoorsPage() {
             <h3 className="text-sm uppercase tracking-wider text-slate-500 mb-3">{g}</h3>
             <div className="space-y-2">
               {doors.filter((d) => d.group === g).map((d) => (
-                <div key={d.id} className="flex items-center justify-between p-3 bg-slate-950 border border-slate-800 rounded-md">
+                 <div key={d.id} className="flex items-center justify-between p-3 bg-slate-950 border border-slate-800 rounded-md">
                   <div>
                     <div className={d.active ? "text-slate-100" : "text-slate-500 line-through"}>{d.name}</div>
                     <div className="font-mono text-xs text-slate-500">{d.id}</div>
                   </div>
-                  <button
-                    onClick={() => toggleActive(d)}
-                    className={`px-3 py-1 text-xs rounded border ${d.active ? "border-slate-700 text-slate-300 hover:bg-slate-800" : "border-green-800 text-green-400 hover:bg-green-900/20"}`}
-                  >
-                    {d.active ? "Desactivar" : "Activar"}
-                  </button>
+                  <div className="flex items-center gap-3">
+                    {d.active && statusBadge(d.id)}
+                    <button
+                      onClick={() => toggleActive(d)}
+                      className={`px-3 py-1 text-xs rounded border ${d.active ? "border-slate-700 text-slate-300 hover:bg-slate-800" : "border-green-800 text-green-400 hover:bg-green-900/20"}`}
+                    >
+                      {d.active ? "Desactivar" : "Activar"}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

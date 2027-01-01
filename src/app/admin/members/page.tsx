@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import Swal from "sweetalert2";
 import { authFetch } from "@/app/admin/payments/utils/api";
 import EditStayModal from "./components/EditStayModal";
-
+import EditDoorsModal from "./components/EditDoorsModal";   // ← NUEVO
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 export default function MembersPage() {
@@ -38,7 +38,7 @@ export default function MembersPage() {
   const [paymentConfirmed, setPaymentConfirmed] = useState(true);
   const [editStayOpen, setEditStayOpen] = useState(false);
   const [doors, setDoors] = useState<{ id: string; name: string; group: string }[]>([]);   // ← NUEVO
-
+  const [editDoorsOpen, setEditDoorsOpen] = useState(false);   // ← NUEVO
 
   const toArgentinaIso = (v: string) => (v ? `${v}:00-03:00` : undefined);
 
@@ -331,6 +331,7 @@ export default function MembersPage() {
           </svg>
           Volver a Panel de Administración
         </Link>
+        <Link href="/admin/staff" className="ml-4 text-sm text-slate-400 hover:text-slate-200">Personal</Link>.
       </div>
 
       <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -473,7 +474,17 @@ export default function MembersPage() {
                         >
                           Editar estadía
                         </button>
+                        
                       )}
+                                        {selectedMember.rfidTag && (
+                    <button
+                      type="button"
+                      onClick={() => setEditDoorsOpen(true)}
+                      className="mt-2 ml-3 text-xs text-blue-400 hover:text-blue-300 underline"
+                    >
+                      Editar puertas
+                    </button>
+                  )}
 
 
 
@@ -749,6 +760,15 @@ export default function MembersPage() {
         <EditStayModal
           member={selectedMember}
           onClose={() => setEditStayOpen(false)}
+          onSuccess={fetchMembers}
+        />
+      )}
+
+            {editDoorsOpen && selectedMember && (
+        <EditDoorsModal
+          member={selectedMember}
+          doors={doors}
+          onClose={() => setEditDoorsOpen(false)}
           onSuccess={fetchMembers}
         />
       )}
