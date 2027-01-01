@@ -21,6 +21,12 @@ export default function DoorsPage() {
   const [group, setGroup] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const [bPrefix, setBPrefix] = useState("hab_");          // ← NUEVO (cinco campos del lote)
+  const [bName, setBName] = useState("Habitación");
+  const [bFrom, setBFrom] = useState("");
+  const [bTo, setBTo] = useState("");
+  const [bGroup, setBGroup] = useState("Habitaciones");
+
   const showError = (text: string) =>
     Swal.fire({
       icon: "error", title: "Error", text,
@@ -62,6 +68,45 @@ export default function DoorsPage() {
       if (!res.ok) throw new Error(await readError(res, "No se pudo crear la puerta"));
       setId("");
       setName("");
+      await load();
+    } catch (e: any) {
+      showError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ← NUEVO: cuántas puertas se van a crear (para mostrar la vista previa)
+  const bulkCount = bFrom !== "" && bTo !== "" && Number(bTo) >= Number(bFrom) ? Number(bTo) - Number(bFrom) + 1 : 0;
+
+  const createBulk = async () => {
+    const from = Number(bFrom);
+    const to = Number(bTo);
+    if (!bPrefix.trim() || bFrom === "" || bTo === "" || !Number.isInteger(from) || !Number.isInteger(to)) {
+      showError("Complete el prefijo y los números desde y hasta");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await authFetch(`${API_BASE_URL}/api/uid/doors/bulk`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prefix: bPrefix.trim(),
+          namePrefix: bName.trim(),
+          from,
+          to,
+          group: bGroup.trim() || undefined,
+        }),
+      });
+      if (!res.ok) throw new Error(await readError(res, "No se pudieron crear las puertas"));
+      const data = await res.json();
+      await Swal.fire({
+        icon: "success",
+        title: "Puertas creadas",
+        text: `Se crearon ${data.created}${data.skipped ? ` (${data.skipped} ya existían)` : ""}`,
+        background: "#0f172a", color: "#f1f5f9", confirmButtonColor: "#2563eb", confirmButtonText: "Aceptar",
+      });
       await load();
     } catch (e: any) {
       showError(e.message);
@@ -127,6 +172,46 @@ export default function DoorsPage() {
             className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium rounded-md transition-colors"
           >
             {saving ? "Creando..." : "Crear puerta"}
+          </button>
+        </div>
+
+        <div className="bg-slate-900 border border-slate-800 rounded-lg p-6 mb-6">
+          <h2 className="text-lg font-semibold text-slate-100 mb-1">Crear varias puertas</h2>
+          <p className="text-sm text-slate-500 mb-4">Por ejemplo, las habitaciones 101 a 140 de una vez. Las que ya existen se saltean.</p>
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <div>
+              <label className="block text-sm text-slate-400 mb-1.5">Prefijo del identificador</label>
+              <input className={inputClass} value={bPrefix} onChange={(e) => setBPrefix(e.target.value)} placeholder="hab_" />
+            </div>
+            <div>
+              <label className="block text-sm text-slate-400 mb-1.5">Nombre</label>
+              <input className={inputClass} value={bName} onChange={(e) => setBName(e.target.value)} placeholder="Habitación" />
+            </div>
+            <div>
+              <label className="block text-sm text-slate-400 mb-1.5">Desde</label>
+              <input className={inputClass} type="number" value={bFrom} onChange={(e) => setBFrom(e.target.value)} placeholder="101" />
+            </div>
+            <div>
+              <label className="block text-sm text-slate-400 mb-1.5">Hasta</label>
+              <input className={inputClass} type="number" value={bTo} onChange={(e) => setBTo(e.target.value)} placeholder="140" />
+            </div>
+            <div>
+              <label className="block text-sm text-slate-400 mb-1.5">Grupo</label>
+              <input className={inputClass} list="door-groups" value={bGroup} onChange={(e) => setBGroup(e.target.value)} />
+            </div>
+          </div>
+          {bulkCount > 0 && (
+            <p className="text-sm text-slate-300 mt-3">
+              Se crearán <strong>{bulkCount}</strong> puertas: <span className="font-mono">{bPrefix.trim()}{bFrom}</span> hasta{" "}
+              <span className="font-mono">{bPrefix.trim()}{bTo}</span> ({bName.trim()} {bFrom} … {bName.trim()} {bTo})
+            </p>
+          )}
+          <button
+            onClick={createBulk}
+            disabled={saving || bulkCount === 0}
+            className="mt-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium rounded-md transition-colors"
+          >
+            {saving ? "Creando..." : "Crear puertas"}
           </button>
         </div>
 
